@@ -35,6 +35,8 @@ def test_workflow(
     console.print(f"🧪 Testing workflow: {spec_file}", style="bold blue")
     
     try:
+        success = False  # Initialize success variable
+        
         if docker:
             # Use Docker-based testing (recommended)
             console.print("🐳 Using Docker container for testing (can access agent network)")
@@ -54,6 +56,9 @@ def test_workflow(
     except KeyboardInterrupt:
         console.print("\n⏹️  Test interrupted by user", style="yellow")
         raise typer.Exit(130)
+    except typer.Exit:
+        # Re-raise typer.Exit exceptions (these are normal control flow)
+        raise
     except Exception as e:
         console.print(f"\n💥 Test error: {e}", style="red")
         if verbose:

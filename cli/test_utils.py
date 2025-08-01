@@ -74,6 +74,7 @@ async def run_test():
             return False
         
         # Listen for responses
+        success = True  # Initialize success variable
         if channels:
             responses = []
             timeout = {test_config.get('timeout', 60)}
@@ -110,7 +111,7 @@ async def run_test():
                         success = False
                         print(f"❌ No response with status '{{criteria['status']}}'")
             
-            print(f"\\n📊 Results: {{len(responses)}} responses, {'✅ PASS' if success else '❌ FAIL'}")
+            print(f"\\n📊 Results: {{len(responses)}} responses, {{'✅ PASS' if success else '❌ FAIL'}}")
             return success
         
         return True
@@ -119,7 +120,11 @@ async def run_test():
         await redis_client.close()
 
 if __name__ == "__main__":
-    success = asyncio.run(run_test())
+    try:
+        success = asyncio.run(run_test())
+    except Exception as e:
+        print(f"❌ Test execution failed: {{e}}")
+        success = False
     exit(0 if success else 1)
 '''
     
@@ -137,7 +142,7 @@ if __name__ == "__main__":
             # Run the test script inside a container connected to the agent network
             compose_args = []
             if compose_file:
-                compose_args = ['-f', str(compose_file)]
+                compose_args = ['-f', str(compose_file.absolute())]
             
             cmd = [
                 'docker', 'compose', *compose_args,
