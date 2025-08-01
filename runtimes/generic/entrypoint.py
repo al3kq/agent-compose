@@ -8,7 +8,6 @@ import sys
 from typing import Any, Dict, Optional
 
 from aiohttp import web
-import aiohttp
 import redis.asyncio as redis
 import yaml
 from openai import AsyncOpenAI
@@ -20,7 +19,7 @@ class GenericAgent:
     def __init__(self):
         self.name = os.environ.get('AGENT_NAME', 'agent')
         self.bus_url = os.environ.get('AGENT_BUS_URL', 'redis://redis:6379/0')
-        self.model = os.environ.get('MODEL', 'gpt-3.5-turbo')
+        self.model = os.environ.get('MODEL', 'gpt-4o-search-preview')
         self.goal = os.environ.get('AGENT_GOAL', 'Process messages')
         self.channel_in = os.environ.get('CHANNEL_IN')
         self.channel_out = os.environ.get('CHANNEL_OUT')
@@ -45,6 +44,8 @@ class GenericAgent:
             with open(config_path) as f:
                 return yaml.safe_load(f)
         return {}
+    
+    
     
     async def start(self):
         """Start the agent."""
@@ -99,7 +100,7 @@ class GenericAgent:
                     print(f"Error processing message: {e}")
     
     async def _handle_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
-        """Handle a single message with OpenAI processing."""
+        """Handle a single message with OpenAI processing and built-in web search."""
         print(f"🔄 [{self.name}] Processing message: {message}")
         
         if self.openai_client is None:
@@ -118,25 +119,49 @@ class GenericAgent:
             
             # Create system prompt based on agent's goal
             system_prompt = f"You are {self.name}, an AI agent. Your goal is: {self.goal}"
-            if hasattr(self, 'config') and self.config.get('permissions', {}).get('tools'):
-                tools = self.config['permissions']['tools']
-                system_prompt += f" You have access to these tools: {', '.join(tools)}"
+            
+            # Check if web search is enabled
+            declared_tools = self.config.get('permissions', {}).get('tools', [])
+            web_search_enabled = 'web_search' in declared_tools
+            
+            if web_search_enabled:
+                system_prompt += " You have access to real-time web search. Use current information to provide accurate, up-to-date responses."
+                print(f"🌐 [{self.name}] Web search enabled")
             
             print(f"🤖 [{self.name}] Calling {self.model} with request: {user_content}")
             
-            # Call OpenAI
-            response = await self.openai_client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_content}
-                ],
-                max_tokens=1000,
-                temperature=0.7
-            )
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content}
+            ]
+            
+            call_kwargs = {
+                "model": self.model,
+                "messages": messages,
+                "max_tokens": 1500
+            }
+            
+            # Add temperature only for non-search models
+            if "search-preview" not in self.model:
+                call_kwargs["temperature"] = 0.7
+            
+            # Add web search options if enabled
+            if web_search_enabled:
+                call_kwargs["web_search_options"] = {}
+                print(f"🔍 [{self.name}] Using OpenAI built-in web search")
+            
+            response = await self.openai_client.chat.completions.create(**call_kwargs)
             
             ai_response = response.choices[0].message.content
-            print(f"✅ [{self.name}] OpenAI response: {ai_response[:100]}...")
+            
+            # Check for citations in annotations
+            annotations = getattr(response.choices[0].message, 'annotations', [])
+            citation_count = len([ann for ann in annotations if hasattr(ann, 'type') and ann.type == 'url_citation'])
+            
+            if citation_count > 0:
+                print(f"📚 [{self.name}] Response includes {citation_count} web citations")
+            
+            print(f"✅ [{self.name}] Final response: {ai_response[:100]}...")
             
             return {
                 'agent': self.name,
@@ -144,7 +169,9 @@ class GenericAgent:
                 'request': user_content,
                 'response': ai_response,
                 'status': 'completed',
-                'timestamp': asyncio.get_event_loop().time()
+                'timestamp': asyncio.get_event_loop().time(),
+                'web_search_used': web_search_enabled,
+                'citations': citation_count if web_search_enabled else 0
             }
             
         except Exception as e:

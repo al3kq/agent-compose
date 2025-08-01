@@ -1,16 +1,14 @@
 name: researcher
 runtime: generic
-model: gpt-4
+model: gpt-4o-search-preview
 goal: Research and gather information about the given topic
 channels:
   in: research_requests
   out: research_results
 permissions:
   tools:
-  - web_search
-  - summarize
+    - web_search
   egress_allow:
-  - api.openai.com
-  - '*.wikipedia.org'
+    - api.openai.com
   max_tokens_per_min: 10000
   max_usd_per_hour: 5.0

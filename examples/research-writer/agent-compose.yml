@@ -14,6 +14,8 @@ agents:
         - "summarize"
       egress_allow:
         - "api.openai.com"
+        - "duckduckgo.com"
+        - "*.duckduckgo.com"
         - "*.wikipedia.org"
       max_tokens_per_min: 10000
       max_usd_per_hour: 5.0

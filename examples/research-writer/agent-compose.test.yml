@@ -19,16 +19,28 @@ test_suite:
         - status: "completed"
 
     - name: "simple_workflow"
-      description: "Simple research and writing workflow"
-      timeout: 90
+      description: "Simple research and writing workflow with web search"
+      timeout: 120
       messages:
         - channel: "research_requests"
-          content: "Research renewable energy benefits in 50 words."
+          content: "Research the latest developments in renewable energy technology. Use web search to find current information and provide a comprehensive summary."
       expect_responses:
         - "research_results"
         - "final_articles"
       success_criteria:
         - response_count: 2
+        - status: "completed"
+
+    - name: "web_search_demo"
+      description: "Demonstrate web search functionality"
+      timeout: 60
+      messages:
+        - channel: "research_requests"
+          content: "Search the web for recent news about artificial intelligence breakthroughs in 2024. Provide 3-5 key findings."
+      expect_responses:
+        - "research_results"
+      success_criteria:
+        - response_count: 1
         - status: "completed"
 
     - name: "complex_workflow"

@@ -30,7 +30,7 @@ services:
     environment:
       AGENT_NAME: researcher
       AGENT_BUS_URL: redis://redis:6379/0
-      MODEL: gpt-4
+      MODEL: gpt-4o-search-preview
       AGENT_GOAL: "Research and gather information about the given topic"
       CHANNEL_IN: research_requests
       CHANNEL_OUT: research_results
