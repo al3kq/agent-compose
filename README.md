@@ -1,8 +1,13 @@
 # Agent Compose
 
-**Docker Compose for AI Agents** - Orchestrate multi-agent AI systems with the simplicity of container workflows.
+**Governance & Testing for Multi-Agent AI Systems** - Declarative budgets, policy guard-rails, and one-command integration tests for Docker-style agent workflows.
 
-Agent Compose brings battle-tested container orchestration patterns to AI agent systems. Define your agent workflows in simple YAML files and deploy them as isolated, scalable containers.
+> _Agent Compose layers policy, cost controls, and a full testing harness on top of ordinary `compose.yaml` files. Point it at your existing spec (or write our superset YAML) and get automatic rate-limits, spend ceilings, and integration tests—without touching your agent code._
+
+[![PyPI version](https://img.shields.io/pypi/v/agent-compose)](https://pypi.org/project/agent-compose)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Already using Docker's new `agents:` block?** Point `agent-compose` at the same file—no migration needed.
 
 ## Quick Start
 
@@ -28,57 +33,55 @@ agent-compose logs researcher
 agent-compose down examples/research-writer/agent-compose.yml
 ```
 
-## Example: Research & Writing Pipeline
+## Before → After: Add governance to any agent workflow
 
 ```yaml
-# agent-compose.yml
-version: "0.1"
+# docker-compose.yaml (vanilla Docker, works today)
+services:
+  researcher:
+    image: openai/agent:latest
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+    ...
+
+# agent-compose.yaml (adds governance layer)
 agents:
   researcher:
     runtime: generic
-    model: gpt-4o-search-preview
+    model: gpt-3.5-turbo
     goal: "Research topics and gather information"
     channels:
       in: "research_requests"
       out: "research_results"
     permissions:
       tools: ["web_search"]
-      max_usd_per_hour: 5.0
-
-  writer:
-    runtime: generic
-    model: gpt-3.5-turbo
-    goal: "Write articles based on research"
-    channels:
-      in: "research_results"
-      out: "final_articles"
-    depends_on: [researcher]
+      egress_allow: ["api.openai.com"]
+      max_tokens_per_min: 1000
+      max_usd_per_hour: 5.0  # 🔒 Automatic spend caps
+    restart: on-failure       # 🔄 Built-in reliability
 ```
 
-This creates a two-agent pipeline: the researcher agent performs web searches and gathers information, then passes results to the writer agent which creates comprehensive articles.
+The superset YAML adds cost controls, egress policies, and testing—without changing your agent code.
 
 ## Why Agent Compose?
 
-### Problem: Multi-Agent Complexity
+| Pain today                       | Vanilla Docker     | **Agent Compose**            |
+| -------------------------------- | ------------------ | ---------------------------- |
+| Per-agent spend caps             | ❌                 | ✅ USD/hour + token ceilings |
+| Declarative egress allow-lists   | ⚠️ manual iptables | ✅ YAML one-liner            |
+| One-command integration tests    | ❌                 | ✅ `agent-compose test`      |
+| Framework-agnostic runtimes      | Limited examples   | ✅ plug-in adapters          |
+| Schema with VS Code autocomplete | ❌                 | ✅ JSON Schema               |
+| Message flow testing             | ❌                 | ✅ Built-in workflow tests   |
 
-Building production multi-agent systems today requires:
+### The problem: governance gap
 
-- Custom orchestration code for agent coordination
-- Ad-hoc solutions for inter-agent communication
-- Manual resource management and scaling
-- Complex deployment and monitoring setups
+Docker handles container orchestration perfectly, but AI agents need additional controls:
 
-### Solution: Container-Native Architecture
-
-Agent Compose applies proven container orchestration principles:
-
-**Isolation**: Each agent runs in its own container with explicit resource limits and restart policies. Agent failures don't crash the entire system.
-
-**Communication**: Redis pub/sub provides reliable, asynchronous message passing between agents. No tight coupling or direct API dependencies.
-
-**Deployment**: Standard Docker tooling works everywhere - development, staging, production, and cloud environments.
-
-**Observability**: Built-in health checks, logging, and message flow monitoring.
+- **Cost runaway**: A buggy agent can burn through your OpenAI budget in minutes
+- **Security boundaries**: Agents need controlled access to external APIs
+- **Integration testing**: Multi-agent workflows are hard to test reliably
+- **Framework lock-in**: Each AI framework has its own deployment story
 
 ## Architecture
 
@@ -107,9 +110,6 @@ Agent Compose applies proven container orchestration principles:
 # Validate configuration
 agent-compose validate config.yml
 
-# Generate Docker Compose files (optional)
-agent-compose generate config.yml
-
 # Deploy agent system
 agent-compose up config.yml
 
@@ -123,15 +123,16 @@ agent-compose logs [agent-name]
 agent-compose down config.yml
 ```
 
-## Configuration
+<details>
+<summary>Configuration reference</summary>
 
-### Agent Definition
+### Agent definition
 
 ```yaml
 agents:
   agent_name:
     runtime: generic # Runtime type (generic, crewai, langgraph)
-    model: gpt-4 # AI model to use
+    model: gpt-3.5-turbo # AI model to use
     goal: "Agent's objective" # What the agent should accomplish
     channels:
       in: "input_channel" # Redis channel to listen on
@@ -145,14 +146,17 @@ agents:
     depends_on: [other_agent] # Startup dependencies
 ```
 
-### Available Tools
+### Available tools
 
 - **web_search**: Real-time web search via OpenAI's built-in search capability
 - More tools coming soon (database access, file operations, API calls)
 
-## Testing
+</details>
 
-Agent Compose includes a comprehensive testing framework:
+<details>
+<summary>Testing framework</summary>
+
+Agent Compose includes a full testing framework:
 
 ```bash
 # Run all tests
@@ -165,15 +169,20 @@ agent-compose test examples/research-writer/agent-compose.yml --type simple_work
 agent-compose test examples/research-writer/agent-compose.yml --docker
 ```
 
-## Security & Resource Management
+</details>
 
-**Network Isolation**: Agents run in isolated Docker networks with controlled egress via proxy.
+<details>
+<summary>Security & resource management</summary>
 
-**Resource Limits**: Built-in CPU, memory, and cost controls prevent runaway resource usage.
+**Network isolation**: Agents run in isolated Docker networks with controlled egress via proxy.
 
-**Egress Control**: Explicit allow-lists for external API access.
+**Resource limits**: Built-in CPU, memory, and cost controls prevent runaway resource usage.
 
-**Cost Management**: Per-agent token rate limiting and hourly spend limits.
+**Egress control**: Explicit allow-lists for external API access.
+
+**Cost management**: Per-agent token rate limiting and hourly spend limits.
+
+</details>
 
 ## Examples
 
@@ -218,17 +227,20 @@ pip install agent-compose
 
 MIT License - see LICENSE file for details.
 
-## Why These Design Decisions?
+<details>
+<summary>Why these design decisions?</summary>
 
-**Docker-First Architecture**: Container orchestration is a solved problem with 15+ years of best practices. Rather than reinvent orchestration, we apply proven patterns to AI agents.
+**Docker-first architecture**: Container orchestration is a solved problem with 15+ years of best practices. Rather than reinvent orchestration, we apply proven patterns to AI agents.
 
-**Redis Message Bus**: Provides reliable, asynchronous communication without tight coupling. Agents can be developed, deployed, and scaled independently.
+**Redis message bus**: Provides reliable, asynchronous communication without tight coupling. Agents can be developed, deployed, and scaled independently.
 
-**YAML Configuration**: Familiar to anyone using Docker Compose, Kubernetes, or CI/CD systems. Human-readable, version-controllable, and IDE-friendly.
+**YAML configuration**: Familiar to anyone using Docker Compose, Kubernetes, or CI/CD systems. Human-readable, version-controllable, and IDE-friendly.
 
-**Template-Based Generation**: Jinja2 templates convert agent configurations to Docker Compose files. This keeps the system transparent, debuggable, and extensible to other deployment targets.
+**Template-based generation**: Jinja2 templates convert agent configurations to Docker Compose files. This keeps the system transparent, debuggable, and extensible to other deployment targets.
 
-**Framework Agnostic**: Runtime adapters allow any AI framework (OpenAI, Anthropic, CrewAI, LangGraph) to plug into the same orchestration layer.
+**Framework agnostic**: Runtime adapters allow any AI framework (OpenAI, Anthropic, CrewAI, LangGraph) to plug into the same orchestration layer.
+
+</details>
 
 ---
 
