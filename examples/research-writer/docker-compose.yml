@@ -36,10 +36,12 @@ services:
       CHANNEL_OUT: research_results
       HTTP_PROXY: http://egress-proxy:10000
       HTTPS_PROXY: http://egress-proxy:10000
-      NO_PROXY: redis,localhost,127.0.0.1
+      NO_PROXY: redis,localhost,127.0.0.1,api.openai.com
+      # Pass through OpenAI API key from host environment
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     networks:
       - agent-bus
-    restart: on-failure
+    restart: "on-failure"
     deploy:
       resources:
         limits:
@@ -56,11 +58,13 @@ services:
       AGENT_GOAL: "Write comprehensive articles based on research input"
       CHANNEL_IN: research_results
       CHANNEL_OUT: final_articles
+      # Pass through OpenAI API key from host environment
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     networks:
       - agent-bus
     depends_on:
       - researcher
-    restart: on-failure
+    restart: "on-failure"
     deploy:
       resources:
         limits:
@@ -75,4 +79,3 @@ services:
 networks:
   agent-bus:
     driver: bridge
-

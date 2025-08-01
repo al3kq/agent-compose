@@ -49,8 +49,10 @@ services:
 {% if needs_egress_proxy and agent.get('permissions', {}).get('egress_allow') %}
       HTTP_PROXY: http://egress-proxy:10000
       HTTPS_PROXY: http://egress-proxy:10000
-      NO_PROXY: redis,localhost,127.0.0.1
+      NO_PROXY: redis,localhost,127.0.0.1,api.openai.com
 {% endif %}
+      # Pass through OpenAI API key from host environment
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     networks:
       - agent-bus
 {% if agent.get('depends_on') %}

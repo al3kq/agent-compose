@@ -18,4 +18,4 @@ COPY entrypoint.py .
 EXPOSE 8080
 
 # Run entrypoint
-CMD ["python", "entrypoint.py"]
+CMD ["python", "-u", "entrypoint.py"]

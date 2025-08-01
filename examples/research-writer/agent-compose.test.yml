@@ -1,0 +1,64 @@
+version: "0.1"
+
+# Test configuration for research-writer example
+test_suite:
+  name: "Research-Writer Workflow"
+  description: "Tests the complete research → writing pipeline"
+
+  tests:
+    - name: "health_check"
+      description: "Quick health check of both agents"
+      timeout: 30
+      messages:
+        - channel: "research_requests"
+          content: "Hello! Please respond with 'OK' if you're working."
+      expect_responses:
+        - "research_results"
+      success_criteria:
+        - response_count: 1
+        - status: "completed"
+
+    - name: "simple_workflow"
+      description: "Simple research and writing workflow"
+      timeout: 90
+      messages:
+        - channel: "research_requests"
+          content: "Research renewable energy benefits in 50 words."
+      expect_responses:
+        - "research_results"
+        - "final_articles"
+      success_criteria:
+        - response_count: 2
+        - status: "completed"
+
+    - name: "complex_workflow"
+      description: "Complex multi-step research workflow"
+      timeout: 120
+      messages:
+        - channel: "research_requests"
+          content: "Research artificial intelligence in healthcare. Include current trends, benefits, challenges, and future outlook. Provide comprehensive analysis with specific examples."
+      expect_responses:
+        - "research_results"
+        - "final_articles"
+      success_criteria:
+        - response_count: 2
+        - status: "completed"
+        - min_response_length: 200
+
+# Monitoring configuration
+monitoring:
+  log_level: "info"
+  capture_full_responses: true
+  save_results: true
+
+# Environment setup
+setup:
+  required_services:
+    - redis
+    - researcher
+    - writer
+  health_checks:
+    - service: "researcher"
+      endpoint: "http://researcher:8080/health"
+    - service: "writer"
+      endpoint: "http://writer:8080/health"

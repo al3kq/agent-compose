@@ -12,6 +12,7 @@ from rich.syntax import Syntax
 from cli.docker_runner import DockerComposeRunner
 from cli.generator import AgentComposeGenerator
 from cli.validate import format_validation_error
+from cli.test_command import test_workflow
 
 app = typer.Typer(
     name="agent-compose",
@@ -196,6 +197,10 @@ def ps(
 def main():
     """Entry point for the CLI."""
     app()
+
+
+# Register test command
+app.command(name="test")(test_workflow)
 
 
 if __name__ == "__main__":
