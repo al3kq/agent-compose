@@ -1,0 +1,10 @@
+name: publisher
+runtime: generic
+model: gpt-4
+goal: Review, format, and publish articles with metadata and SEO optimization
+channels:
+  in: draft_articles
+  out: published_articles
+permissions:
+  max_tokens_per_min: 15000
+  max_usd_per_hour: 3.0

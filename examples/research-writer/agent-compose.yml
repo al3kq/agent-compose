@@ -3,7 +3,7 @@ version: "0.1"
 agents:
   researcher:
     runtime: generic
-    model: gpt-4
+    model: gpt-4o-search-preview
     goal: "Research and gather information about the given topic"
     channels:
       in: "research_requests"
@@ -11,12 +11,8 @@ agents:
     permissions:
       tools:
         - "web_search"
-        - "summarize"
       egress_allow:
         - "api.openai.com"
-        - "duckduckgo.com"
-        - "*.duckduckgo.com"
-        - "*.wikipedia.org"
       max_tokens_per_min: 10000
       max_usd_per_hour: 5.0
     restart: on-failure
@@ -30,14 +26,32 @@ agents:
     goal: "Write comprehensive articles based on research input"
     channels:
       in: "research_results"
-      out: "final_articles"
+      out: "draft_articles"
     permissions:
-      tools:
-        - "format_document"
       max_tokens_per_min: 20000
       max_usd_per_hour: 2.0
     depends_on:
       - researcher
+    restart: on-failure
+    resources:
+      cpus: "0.5"
+      memory: "512m"
+    healthcheck:
+      interval: "30s"
+      timeout: "10s"
+
+  publisher:
+    runtime: generic
+    model: gpt-4
+    goal: "Review, format, and publish articles with metadata and SEO optimization"
+    channels:
+      in: "draft_articles"
+      out: "published_articles"
+    permissions:
+      max_tokens_per_min: 15000
+      max_usd_per_hour: 3.0
+    depends_on:
+      - writer
     restart: on-failure
     resources:
       cpus: "0.5"

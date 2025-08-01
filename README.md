@@ -179,8 +179,8 @@ agent-compose test examples/research-writer/agent-compose.yml --docker
 
 The `examples/` directory contains complete working examples:
 
-- **research-writer**: Two-agent pipeline for research and content creation
-- More examples coming soon
+- **research-writer**: Three-agent pipeline for research, writing, and publishing content
+- **customer-support**: Four-agent customer service system with classification, knowledge retrieval, response generation, and quality checking
 
 ## Supported Runtimes
 

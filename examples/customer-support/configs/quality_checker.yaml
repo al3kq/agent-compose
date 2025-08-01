@@ -1,0 +1,10 @@
+name: quality_checker
+runtime: generic
+model: gpt-4
+goal: Review responses for accuracy, tone, and completeness before sending to customers
+channels:
+  in: draft_responses
+  out: approved_responses
+permissions:
+  max_tokens_per_min: 10000
+  max_usd_per_hour: 2.0

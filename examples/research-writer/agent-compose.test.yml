@@ -26,9 +26,10 @@ test_suite:
           content: "Research the latest developments in renewable energy technology. Use web search to find current information and provide a comprehensive summary."
       expect_responses:
         - "research_results"
-        - "final_articles"
+        - "draft_articles"
+        - "published_articles"
       success_criteria:
-        - response_count: 2
+        - response_count: 3
         - status: "completed"
 
     - name: "web_search_demo"
@@ -51,9 +52,10 @@ test_suite:
           content: "Research artificial intelligence in healthcare. Include current trends, benefits, challenges, and future outlook. Provide comprehensive analysis with specific examples."
       expect_responses:
         - "research_results"
-        - "final_articles"
+        - "draft_articles"
+        - "published_articles"
       success_criteria:
-        - response_count: 2
+        - response_count: 3
         - status: "completed"
         - min_response_length: 200
 
@@ -69,8 +71,11 @@ setup:
     - redis
     - researcher
     - writer
+    - publisher
   health_checks:
     - service: "researcher"
       endpoint: "http://researcher:8080/health"
     - service: "writer"
       endpoint: "http://writer:8080/health"
+    - service: "publisher"
+      endpoint: "http://publisher:8080/health"

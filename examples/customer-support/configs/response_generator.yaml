@@ -1,0 +1,10 @@
+name: response_generator
+runtime: generic
+model: gpt-4
+goal: Generate helpful, accurate, and empathetic customer support responses
+channels:
+  in: knowledge_results
+  out: draft_responses
+permissions:
+  max_tokens_per_min: 20000
+  max_usd_per_hour: 3.0

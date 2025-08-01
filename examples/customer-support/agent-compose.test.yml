@@ -1,0 +1,61 @@
+version: "0.1"
+
+# Test configuration for customer-support example
+test_suite:
+  name: "Customer Support Workflow"
+  description: "Tests the complete customer support pipeline"
+
+  tests:
+    - name: "support_workflow"
+      description: "Customer support inquiry processing workflow"
+      timeout: 120
+      messages:
+        - channel: "customer_inquiries"
+          content: "Hi, I'm having trouble logging into my account. I keep getting an error message saying 'invalid credentials' but I'm sure my password is correct. I've tried resetting it twice but still can't get in. This is urgent because I need to access my account for work tomorrow. Can you help?"
+      expect_responses:
+        - "classified_tickets"
+        - "knowledge_results"
+        - "draft_responses"
+        - "approved_responses"
+      success_criteria:
+        - response_count: 4
+        - status: "completed"
+
+    - name: "simple_inquiry"
+      description: "Simple customer inquiry test"
+      timeout: 60
+      messages:
+        - channel: "customer_inquiries"
+          content: "How do I reset my password?"
+      expect_responses:
+        - "classified_tickets"
+        - "knowledge_results"
+        - "draft_responses"
+        - "approved_responses"
+      success_criteria:
+        - response_count: 4
+        - status: "completed"
+
+# Monitoring configuration
+monitoring:
+  log_level: "info"
+  capture_full_responses: true
+  save_results: true
+
+# Environment setup
+setup:
+  required_services:
+    - redis
+    - classifier
+    - knowledge_retriever
+    - response_generator
+    - quality_checker
+  health_checks:
+    - service: "classifier"
+      endpoint: "http://classifier:8080/health"
+    - service: "knowledge_retriever"
+      endpoint: "http://knowledge_retriever:8080/health"
+    - service: "response_generator"
+      endpoint: "http://response_generator:8080/health"
+    - service: "quality_checker"
+      endpoint: "http://quality_checker:8080/health"

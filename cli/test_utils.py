@@ -144,11 +144,23 @@ if __name__ == "__main__":
             if compose_file:
                 compose_args = ['-f', str(compose_file.absolute())]
             
+            # Find an available service to use as the test container
+            test_service = self._find_test_service(compose_file)
+            if not test_service:
+                console.print("❌ No suitable service found for testing", style="red")
+                return False
+            
+            # Get the network name from the compose file
+            network_name = self._get_network_name(compose_file)
+            if not network_name:
+                console.print("❌ Could not determine network name", style="red")
+                return False
+            
             cmd = [
                 'docker', 'compose', *compose_args,
                 'run', '--rm', '--no-deps',
                 '-v', f'{temp_script}:/test_script.py',
-                'researcher',  # Use researcher container as base
+                test_service,  # Use dynamically found service
                 'python', '-u', '/test_script.py'
             ]
             
@@ -184,6 +196,64 @@ if __name__ == "__main__":
                 os.unlink(temp_script)
             except:
                 pass
+    
+    def _find_test_service(self, compose_file: Optional[Path]) -> Optional[str]:
+        """Find a suitable service to use for testing."""
+        if not compose_file or not compose_file.exists():
+            return None
+        
+        import yaml
+        try:
+            with open(compose_file) as f:
+                compose_config = yaml.safe_load(f)
+            
+            services = compose_config.get('services', {})
+            
+            # Look for agent services (not redis, egress-proxy, etc.)
+            agent_services = []
+            for service_name, service_config in services.items():
+                # Skip infrastructure services
+                if service_name in ['redis', 'egress-proxy']:
+                    continue
+                
+                # Check if it's an agent service (has the runtime image)
+                image = service_config.get('image', '')
+                if 'agent-compose/runtime-generic' in image:
+                    agent_services.append(service_name)
+            
+            # Return the first available agent service
+            return agent_services[0] if agent_services else None
+            
+        except Exception as e:
+            console.print(f"❌ Error reading compose file: {e}", style="red")
+            return None
+    
+    def _get_network_name(self, compose_file: Optional[Path]) -> Optional[str]:
+        """Get the network name from the compose file."""
+        if not compose_file or not compose_file.exists():
+            return None
+        
+        import yaml
+        try:
+            with open(compose_file) as f:
+                compose_config = yaml.safe_load(f)
+            
+            # Get the project name from the directory name
+            project_name = compose_file.parent.name
+            
+            # Look for the agent-bus network
+            networks = compose_config.get('networks', {})
+            for network_name in networks.keys():
+                if 'agent-bus' in network_name:
+                    # Return the full network name (project_network)
+                    return f"{project_name}_{network_name}"
+            
+            # Fallback to default naming
+            return f"{project_name}_agent-bus"
+            
+        except Exception as e:
+            console.print(f"❌ Error reading compose file: {e}", style="red")
+            return None
 
 
 def run_docker_test(project_path: Path, test_name: str = "health_check") -> bool:

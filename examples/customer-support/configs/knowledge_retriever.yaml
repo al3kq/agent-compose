@@ -1,0 +1,14 @@
+name: knowledge_retriever
+runtime: generic
+model: gpt-4o-search-preview
+goal: Search knowledge base and web for relevant information to answer customer questions
+channels:
+  in: classified_tickets
+  out: knowledge_results
+permissions:
+  tools:
+  - web_search
+  egress_allow:
+  - api.openai.com
+  max_tokens_per_min: 15000
+  max_usd_per_hour: 4.0

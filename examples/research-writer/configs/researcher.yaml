@@ -7,8 +7,8 @@ channels:
   out: research_results
 permissions:
   tools:
-    - web_search
+  - web_search
   egress_allow:
-    - api.openai.com
+  - api.openai.com
   max_tokens_per_min: 10000
   max_usd_per_hour: 5.0
