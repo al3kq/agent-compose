@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://agent-compose.dev/schemas/v0.1/agent-compose.schema.json",
+  "title": "Agent Compose Specification",
+  "description": "Schema for agent-compose.yml files that define multi-agent systems",
+  "type": "object",
+  "required": ["version", "agents"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "enum": ["0.1"],
+      "description": "Version of the agent-compose specification (currently only 0.1 is supported)"
+    },
+    "networks": {
+      "type": "object",
+      "description": "Network definitions for agent communication",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "driver": {"type": "string"}
+        }
+      }
+    },
+    "volumes": {
+      "type": "object",
+      "description": "Volume definitions for agent data persistence",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "driver": {"type": "string"}
+        }
+      }
+    },
+    "secrets": {
+      "type": "array",
+      "description": "Secret references for sensitive configuration",
+      "items": {
+        "type": "string"
+      }
+    },
+    "agents": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Agent definitions",
+      "additionalProperties": {
+        "$ref": "#/definitions/agent"
+      }
+    }
+  },
+  "definitions": {
+    "agent": {
+      "type": "object",
+      "required": ["runtime", "model", "goal"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "enum": ["crewai", "langgraph", "generic"],
+          "description": "Runtime environment for the agent"
+        },
+        "model": {
+          "type": "string",
+          "description": "LLM model identifier (e.g., gpt-4, claude-3)"
+        },
+        "goal": {
+          "type": "string",
+          "description": "Primary objective or purpose of the agent"
+        },
+        "context": {
+          "type": "array",
+          "description": "Volume mounts for agent context (files, directories)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "channels": {
+          "type": "object",
+          "description": "Communication channel configuration",
+          "additionalProperties": false,
+          "properties": {
+            "in": {
+              "type": "string",
+              "description": "Input channel identifier"
+            },
+            "out": {
+              "type": "string",
+              "description": "Output channel identifier"
+            }
+          }
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Security and resource constraints",
+          "additionalProperties": false,
+          "properties": {
+            "tools": {
+              "type": "array",
+              "description": "Allowed tool identifiers",
+              "items": {
+                "type": "string"
+              }
+            },
+            "egress_allow": {
+              "type": "array",
+              "description": "Allowed external hosts for network access",
+              "items": {
+                "type": "string",
+                "format": "hostname"
+              }
+            },
+            "max_tokens_per_min": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Token rate limit per minute"
+            },
+            "max_usd_per_hour": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Cost limit in USD per hour"
+            }
+          }
+        },
+        "depends_on": {
+          "type": "array",
+          "description": "Agent dependencies for startup ordering",
+          "items": {
+            "type": "string"
+          }
+        },
+        "restart": {
+          "type": "string",
+          "enum": [
+            "no",
+            "always",
+            "on-failure",
+            "on-timeout",
+            "on-budget-exceeded"
+          ],
+          "default": "on-failure",
+          "description": "Restart policy for the agent"
+        },
+        "healthcheck": {
+          "type": "object",
+          "description": "Health check configuration",
+          "additionalProperties": false,
+          "properties": {
+            "interval": {
+              "type": "string",
+              "pattern": "^\\d+(s|m|h)$",
+              "description": "Time between health checks"
+            },
+            "timeout": {
+              "type": "string",
+              "pattern": "^\\d+(s|m|h)$",
+              "description": "Health check timeout"
+            }
+          }
+        },
+        "resources": {
+          "type": "object",
+          "description": "Resource limits",
+          "additionalProperties": false,
+          "properties": {
+            "cpus": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?$",
+              "description": "CPU limit (e.g., '0.5', '2')"
+            },
+            "memory": {
+              "type": "string",
+              "pattern": "^\\d+(k|m|g|K|M|G)$",
+              "description": "Memory limit (e.g., '512m', '2g')"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

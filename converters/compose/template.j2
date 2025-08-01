@@ -1,0 +1,109 @@
+version: "3.10"
+
+services:
+  # Message bus for inter-agent communication
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", ""]
+    networks:
+      - agent-bus
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+{% if needs_egress_proxy %}
+  # Egress proxy for controlled external access
+  egress-proxy:
+    image: envoyproxy/envoy:v1.28-latest
+    volumes:
+      - ./runtime/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    networks:
+      - agent-bus
+    restart: unless-stopped
+{% endif %}
+
+{% for agent_name, agent in agents.items() %}
+  {{ agent_name }}:
+    image: agent-compose/runtime-{{ agent.runtime }}:0.1.0
+    volumes:
+      - ./configs/{{ agent_name }}.yaml:/agent/config.yaml:ro
+{% for context_mount in agent.get('context', []) %}
+      - {{ context_mount }}
+{% endfor %}
+    environment:
+      AGENT_NAME: {{ agent_name }}
+      AGENT_BUS_URL: redis://redis:6379/0
+      MODEL: {{ agent.model }}
+      AGENT_GOAL: "{{ agent.goal }}"
+{% if agent.get('channels') %}
+{% if agent.channels.get('in') %}
+      CHANNEL_IN: {{ agent.channels.in }}
+{% endif %}
+{% if agent.channels.get('out') %}
+      CHANNEL_OUT: {{ agent.channels.out }}
+{% endif %}
+{% endif %}
+{% if needs_egress_proxy and agent.get('permissions', {}).get('egress_allow') %}
+      HTTP_PROXY: http://egress-proxy:10000
+      HTTPS_PROXY: http://egress-proxy:10000
+      NO_PROXY: redis,localhost,127.0.0.1
+{% endif %}
+    networks:
+      - agent-bus
+{% if agent.get('depends_on') %}
+    depends_on:
+{% for dep in agent.depends_on %}
+      - {{ dep }}
+{% endfor %}
+{% endif %}
+    restart: "{{ agent.get('restart', 'on-failure') }}"
+{% if agent.get('resources') %}
+    deploy:
+      resources:
+        limits:
+{% if agent.resources.get('cpus') %}
+          cpus: "{{ agent.resources.cpus }}"
+{% endif %}
+{% if agent.resources.get('memory') %}
+          memory: {{ agent.resources.memory }}
+{% endif %}
+{% endif %}
+{% if agent.get('healthcheck') %}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: {{ agent.healthcheck.get('interval', '30s') }}
+      timeout: {{ agent.healthcheck.get('timeout', '10s') }}
+      retries: 3
+{% endif %}
+{% endfor %}
+
+networks:
+  agent-bus:
+    driver: bridge
+{% for net_name, net_config in networks.items() %}
+  {{ net_name }}:
+{% if net_config %}
+{% for key, value in net_config.items() %}
+    {{ key }}: {{ value }}
+{% endfor %}
+{% else %}
+    driver: bridge
+{% endif %}
+{% endfor %}
+
+{% if volumes %}
+volumes:
+{% for vol_name, vol_config in volumes.items() %}
+  {{ vol_name }}:
+{% if vol_config %}
+{% for key, value in vol_config.items() %}
+    {{ key }}: {{ value }}
+{% endfor %}
+{% else %}
+    driver: local
+{% endif %}
+{% endfor %}
+{% endif %}
