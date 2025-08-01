@@ -9,7 +9,7 @@
 .coverage.*.*.*.*.*
 .coverage.*.*.*.*.*.*
 .coverage.*.*.*.*.*.*.*
-.egg-info/
+*.egg-info/
 .env
 __pycache__/
 .DS_Store
